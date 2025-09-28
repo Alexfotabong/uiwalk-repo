@@ -24,7 +24,7 @@ class TransactionInDB(Transaction):
 class Category(BaseModel):
     id: str
     name: str
-    type: str = Field(..., regex="^(income|expense)$")
+    type: str = Field(..., pattern="^(income|expense)$")
     color: str
 
 # Statistics model
