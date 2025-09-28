@@ -5,14 +5,17 @@ import { Badge } from './ui/badge';
 import { Input } from './ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Trash2, Search, Filter, Calendar } from 'lucide-react';
-import { getCategoryById, categories } from '../mock';
 import { useToast } from '../hooks/use-toast';
 
-const TransactionList = ({ transactions, onDeleteTransaction }) => {
+const TransactionList = ({ transactions, onDeleteTransaction, categories }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState('all');
   const [filterCategory, setFilterCategory] = useState('all');
   const { toast } = useToast();
+
+  const getCategoryById = (categoryId, type) => {
+    return categories[type]?.find(cat => cat.id === categoryId);
+  };
 
   // Filter and search transactions
   const filteredTransactions = transactions.filter(transaction => {
@@ -22,17 +25,17 @@ const TransactionList = ({ transactions, onDeleteTransaction }) => {
     return matchesSearch && matchesType && matchesCategory;
   }).sort((a, b) => new Date(b.date) - new Date(a.date));
 
-  const handleDelete = (transactionId) => {
-    onDeleteTransaction(transactionId);
-    toast({
-      title: "Transaction Deleted",
-      description: "Transaction has been removed successfully.",
-      variant: "default"
-    });
+  const handleDelete = async (transactionId) => {
+    try {
+      await onDeleteTransaction(transactionId);
+    } catch (error) {
+      // Error handling is done in parent component
+    }
   };
 
   // Get all unique categories for filter
-  const allCategories = [...categories.income, ...categories.expense];
+  const allCategories = categories.income && categories.expense ? 
+    [...categories.income, ...categories.expense] : [];
 
   return (
     <Card className="bg-white/90 backdrop-blur-sm shadow-xl border-0">
