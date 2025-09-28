@@ -7,7 +7,7 @@ import uuid
 class TransactionBase(BaseModel):
     amount: float = Field(..., gt=0, description="Transaction amount must be greater than 0")
     category: str = Field(..., min_length=1, description="Category is required")
-    type: str = Field(..., regex="^(income|expense)$", description="Type must be income or expense")
+    type: str = Field(..., pattern="^(income|expense)$", description="Type must be income or expense")
     description: str = Field("", description="Optional description")
     date: str = Field(..., description="Date in YYYY-MM-DD format")
 
