@@ -5,44 +5,104 @@ import { PlusCircle, TrendingUp, TrendingDown, Wallet } from 'lucide-react';
 import AddTransaction from './AddTransaction';
 import TransactionList from './TransactionList';
 import CategorySummary from './CategorySummary';
-import { initializeStorage, getFromStorage, getCategoryById } from '../mock';
+import { api } from '../services/api';
+import { useToast } from '../hooks/use-toast';
 
 const Dashboard = () => {
   const [transactions, setTransactions] = useState([]);
+  const [categories, setCategories] = useState({ income: [], expense: [] });
+  const [statistics, setStatistics] = useState({
+    total_income: 0,
+    total_expenses: 0,
+    balance: 0,
+    income_categories: [],
+    expense_categories: [],
+    transaction_count: 0
+  });
   const [showAddForm, setShowAddForm] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const { toast } = useToast();
 
   useEffect(() => {
-    const initialTransactions = initializeStorage();
-    setTransactions(initialTransactions);
+    fetchData();
   }, []);
 
-  const addTransaction = (newTransaction) => {
-    const transactionWithId = {
-      ...newTransaction,
-      id: Date.now().toString()
-    };
-    const updatedTransactions = [...transactions, transactionWithId];
-    setTransactions(updatedTransactions);
-    // Save to localStorage
-    localStorage.setItem('budget_planner_transactions', JSON.stringify(updatedTransactions));
+  const fetchData = async () => {
+    try {
+      setLoading(true);
+      const [transactionsData, categoriesData, statisticsData] = await Promise.all([
+        api.getTransactions(),
+        api.getCategories(),
+        api.getStatistics()
+      ]);
+      
+      setTransactions(transactionsData);
+      setCategories(categoriesData);
+      setStatistics(statisticsData);
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to load data. Please try again.",
+        variant: "destructive"
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const deleteTransaction = (transactionId) => {
-    const updatedTransactions = transactions.filter(t => t.id !== transactionId);
-    setTransactions(updatedTransactions);
-    localStorage.setItem('budget_planner_transactions', JSON.stringify(updatedTransactions));
+  const addTransaction = async (newTransaction) => {
+    try {
+      const createdTransaction = await api.createTransaction(newTransaction);
+      setTransactions(prev => [...prev, createdTransaction]);
+      
+      // Refresh statistics
+      const updatedStats = await api.getStatistics();
+      setStatistics(updatedStats);
+      
+      toast({
+        title: "Success",
+        description: "Transaction added successfully!",
+        variant: "default"
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to add transaction. Please try again.",
+        variant: "destructive"
+      });
+    }
   };
 
-  // Calculate totals
-  const totalIncome = transactions
-    .filter(t => t.type === 'income')
-    .reduce((sum, t) => sum + parseFloat(t.amount), 0);
+  const deleteTransaction = async (transactionId) => {
+    try {
+      await api.deleteTransaction(transactionId);
+      setTransactions(prev => prev.filter(t => t.id !== transactionId));
+      
+      // Refresh statistics
+      const updatedStats = await api.getStatistics();
+      setStatistics(updatedStats);
+      
+      toast({
+        title: "Success",
+        description: "Transaction deleted successfully!",
+        variant: "default"
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to delete transaction. Please try again.",
+        variant: "destructive"
+      });
+    }
+  };
 
-  const totalExpenses = transactions
-    .filter(t => t.type === 'expense')
-    .reduce((sum, t) => sum + parseFloat(t.amount), 0);
-
-  const balance = totalIncome - totalExpenses;
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-64">
+        <div className="text-lg text-gray-600">Loading budget data...</div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8">
@@ -57,7 +117,7 @@ const Dashboard = () => {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-green-700">
-              ${totalIncome.toFixed(2)}
+              ${statistics.total_income.toFixed(2)}
             </div>
           </CardContent>
         </Card>
@@ -71,21 +131,21 @@ const Dashboard = () => {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-red-700">
-              ${totalExpenses.toFixed(2)}
+              ${statistics.total_expenses.toFixed(2)}
             </div>
           </CardContent>
         </Card>
 
-        <Card className={`bg-gradient-to-r ${balance >= 0 ? 'from-blue-100 to-blue-200 border-blue-200' : 'from-orange-100 to-orange-200 border-orange-200'} shadow-lg hover:shadow-xl transition-all duration-300`}>
+        <Card className={`bg-gradient-to-r ${statistics.balance >= 0 ? 'from-blue-100 to-blue-200 border-blue-200' : 'from-orange-100 to-orange-200 border-orange-200'} shadow-lg hover:shadow-xl transition-all duration-300`}>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className={`text-sm font-medium ${balance >= 0 ? 'text-blue-800' : 'text-orange-800'}`}>
+            <CardTitle className={`text-sm font-medium ${statistics.balance >= 0 ? 'text-blue-800' : 'text-orange-800'}`}>
               Balance
             </CardTitle>
-            <Wallet className={`h-4 w-4 ${balance >= 0 ? 'text-blue-600' : 'text-orange-600'}`} />
+            <Wallet className={`h-4 w-4 ${statistics.balance >= 0 ? 'text-blue-600' : 'text-orange-600'}`} />
           </CardHeader>
           <CardContent>
-            <div className={`text-2xl font-bold ${balance >= 0 ? 'text-blue-700' : 'text-orange-700'}`}>
-              ${balance.toFixed(2)}
+            <div className={`text-2xl font-bold ${statistics.balance >= 0 ? 'text-blue-700' : 'text-orange-700'}`}>
+              ${statistics.balance.toFixed(2)}
             </div>
           </CardContent>
         </Card>
@@ -105,17 +165,18 @@ const Dashboard = () => {
       {/* Add Transaction Form */}
       {showAddForm && (
         <div className="max-w-md mx-auto">
-          <AddTransaction onAddTransaction={addTransaction} />
+          <AddTransaction onAddTransaction={addTransaction} categories={categories} />
         </div>
       )}
 
       {/* Category Summary */}
-      <CategorySummary transactions={transactions} />
+      <CategorySummary statistics={statistics} />
 
       {/* Transaction List */}
       <TransactionList 
         transactions={transactions} 
         onDeleteTransaction={deleteTransaction}
+        categories={categories}
       />
     </div>
   );
