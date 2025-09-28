@@ -5,10 +5,8 @@ import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Textarea } from './ui/textarea';
-import { useToast } from '../hooks/use-toast';
-import { categories } from '../mock';
 
-const AddTransaction = ({ onAddTransaction }) => {
+const AddTransaction = ({ onAddTransaction, categories }) => {
   const [formData, setFormData] = useState({
     amount: '',
     category: '',
@@ -16,49 +14,40 @@ const AddTransaction = ({ onAddTransaction }) => {
     description: '',
     date: new Date().toISOString().split('T')[0]
   });
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const { toast } = useToast();
-
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     
     if (!formData.amount || !formData.category || !formData.type) {
-      toast({
-        title: "Error",
-        description: "Please fill in all required fields.",
-        variant: "destructive"
-      });
       return;
     }
 
     if (parseFloat(formData.amount) <= 0) {
-      toast({
-        title: "Error", 
-        description: "Amount must be greater than 0.",
-        variant: "destructive"
-      });
       return;
     }
 
-    onAddTransaction({
-      ...formData,
-      amount: parseFloat(formData.amount)
-    });
+    setIsSubmitting(true);
 
-    // Reset form
-    setFormData({
-      amount: '',
-      category: '',
-      type: '',
-      description: '',
-      date: new Date().toISOString().split('T')[0]
-    });
+    try {
+      await onAddTransaction({
+        ...formData,
+        amount: parseFloat(formData.amount)
+      });
 
-    toast({
-      title: "Success",
-      description: "Transaction added successfully!",
-      variant: "default"
-    });
+      // Reset form
+      setFormData({
+        amount: '',
+        category: '',
+        type: '',
+        description: '',
+        date: new Date().toISOString().split('T')[0]
+      });
+    } catch (error) {
+      // Error handling is done in parent component
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleTypeChange = (type) => {
@@ -92,6 +81,7 @@ const AddTransaction = ({ onAddTransaction }) => {
                 value={formData.amount}
                 onChange={(e) => setFormData(prev => ({ ...prev, amount: e.target.value }))}
                 className="mt-1 border-gray-300 focus:border-purple-400 focus:ring-purple-400"
+                disabled={isSubmitting}
               />
             </div>
             
@@ -99,7 +89,11 @@ const AddTransaction = ({ onAddTransaction }) => {
               <Label htmlFor="type" className="text-gray-700 font-medium">
                 Type *
               </Label>
-              <Select value={formData.type} onValueChange={handleTypeChange}>
+              <Select 
+                value={formData.type} 
+                onValueChange={handleTypeChange}
+                disabled={isSubmitting}
+              >
                 <SelectTrigger className="mt-1 border-gray-300 focus:border-purple-400">
                   <SelectValue placeholder="Select type" />
                 </SelectTrigger>
@@ -118,7 +112,7 @@ const AddTransaction = ({ onAddTransaction }) => {
             <Select 
               value={formData.category} 
               onValueChange={(value) => setFormData(prev => ({ ...prev, category: value }))}
-              disabled={!formData.type}
+              disabled={!formData.type || isSubmitting}
             >
               <SelectTrigger className="mt-1 border-gray-300 focus:border-purple-400">
                 <SelectValue placeholder="Select category" />
@@ -143,6 +137,7 @@ const AddTransaction = ({ onAddTransaction }) => {
               value={formData.date}
               onChange={(e) => setFormData(prev => ({ ...prev, date: e.target.value }))}
               className="mt-1 border-gray-300 focus:border-purple-400 focus:ring-purple-400"
+              disabled={isSubmitting}
             />
           </div>
 
@@ -157,14 +152,16 @@ const AddTransaction = ({ onAddTransaction }) => {
               onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
               className="mt-1 border-gray-300 focus:border-purple-400 focus:ring-purple-400"
               rows={3}
+              disabled={isSubmitting}
             />
           </div>
 
           <Button 
             type="submit" 
-            className="w-full bg-gradient-to-r from-green-500 to-blue-500 hover:from-green-600 hover:to-blue-600 text-white font-medium py-2 shadow-lg hover:shadow-xl transition-all duration-300"
+            disabled={isSubmitting || !formData.amount || !formData.category || !formData.type}
+            className="w-full bg-gradient-to-r from-green-500 to-blue-500 hover:from-green-600 hover:to-blue-600 text-white font-medium py-2 shadow-lg hover:shadow-xl transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Add Transaction
+            {isSubmitting ? 'Adding...' : 'Add Transaction'}
           </Button>
         </form>
       </CardContent>
