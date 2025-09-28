@@ -1,51 +1,8 @@
 import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { PieChart, BarChart3 } from 'lucide-react';
-import { getCategoryById, categories } from '../mock';
 
-const CategorySummary = ({ transactions }) => {
-  // Calculate category totals
-  const calculateCategoryTotals = (type) => {
-    const categoryTotals = {};
-    
-    transactions
-      .filter(t => t.type === type)
-      .forEach(transaction => {
-        if (!categoryTotals[transaction.category]) {
-          categoryTotals[transaction.category] = 0;
-        }
-        categoryTotals[transaction.category] += parseFloat(transaction.amount);
-      });
-
-    return Object.entries(categoryTotals)
-      .map(([categoryId, total]) => {
-        const category = getCategoryById(categoryId, type);
-        return {
-          id: categoryId,
-          name: category?.name || categoryId,
-          color: category?.color || '#E5E7EB',
-          total,
-          percentage: 0 // Will be calculated below
-        };
-      })
-      .sort((a, b) => b.total - a.total);
-  };
-
-  const incomeCategories = calculateCategoryTotals('income');
-  const expenseCategories = calculateCategoryTotals('expense');
-
-  // Calculate percentages
-  const totalIncome = incomeCategories.reduce((sum, cat) => sum + cat.total, 0);
-  const totalExpenses = expenseCategories.reduce((sum, cat) => sum + cat.total, 0);
-
-  incomeCategories.forEach(cat => {
-    cat.percentage = totalIncome > 0 ? (cat.total / totalIncome) * 100 : 0;
-  });
-
-  expenseCategories.forEach(cat => {
-    cat.percentage = totalExpenses > 0 ? (cat.total / totalExpenses) * 100 : 0;
-  });
-
+const CategorySummary = ({ statistics }) => {
   const CategoryChart = ({ title, categories, total, icon: Icon, type }) => (
     <Card className="bg-white/90 backdrop-blur-sm shadow-lg border-0">
       <CardHeader>
@@ -112,7 +69,7 @@ const CategorySummary = ({ transactions }) => {
     </Card>
   );
 
-  if (transactions.length === 0) {
+  if (!statistics || statistics.transaction_count === 0) {
     return (
       <Card className="bg-white/90 backdrop-blur-sm shadow-lg border-0">
         <CardContent className="text-center py-8">
@@ -134,23 +91,23 @@ const CategorySummary = ({ transactions }) => {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <CategoryChart
           title="Income Categories"
-          categories={incomeCategories}
-          total={totalIncome}
+          categories={statistics.income_categories}
+          total={statistics.total_income}
           icon={BarChart3}
           type="income"
         />
         
         <CategoryChart
           title="Expense Categories"
-          categories={expenseCategories}
-          total={totalExpenses}
+          categories={statistics.expense_categories}
+          total={statistics.total_expenses}
           icon={PieChart}
           type="expense"
         />
       </div>
       
       {/* Monthly trend placeholder */}
-      {transactions.length > 0 && (
+      {statistics.transaction_count > 0 && (
         <Card className="bg-gradient-to-r from-indigo-50 via-purple-50 to-pink-50 border-0 shadow-lg">
           <CardHeader>
             <CardTitle className="text-lg font-semibold text-gray-800 text-center">
@@ -162,7 +119,7 @@ const CategorySummary = ({ transactions }) => {
               <div className="bg-white/70 rounded-lg p-4">
                 <div className="text-sm text-gray-600 mb-1">This Month</div>
                 <div className="text-lg font-bold text-blue-600">
-                  ${(totalIncome - totalExpenses).toFixed(2)}
+                  ${statistics.balance.toFixed(2)}
                 </div>
                 <div className="text-xs text-gray-500">Net Income</div>
               </div>
@@ -170,7 +127,7 @@ const CategorySummary = ({ transactions }) => {
               <div className="bg-white/70 rounded-lg p-4">
                 <div className="text-sm text-gray-600 mb-1">Transactions</div>
                 <div className="text-lg font-bold text-purple-600">
-                  {transactions.length}
+                  {statistics.transaction_count}
                 </div>
                 <div className="text-xs text-gray-500">Total Count</div>
               </div>
@@ -178,7 +135,7 @@ const CategorySummary = ({ transactions }) => {
               <div className="bg-white/70 rounded-lg p-4">
                 <div className="text-sm text-gray-600 mb-1">Avg Transaction</div>
                 <div className="text-lg font-bold text-pink-600">
-                  ${(transactions.reduce((sum, t) => sum + Math.abs(t.amount), 0) / transactions.length).toFixed(2)}
+                  ${((statistics.total_income + statistics.total_expenses) / statistics.transaction_count).toFixed(2)}
                 </div>
                 <div className="text-xs text-gray-500">Amount</div>
               </div>
